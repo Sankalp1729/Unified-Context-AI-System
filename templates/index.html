@@ -1,0 +1,289 @@
+
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Unified Context AI System Dashboard</title>
+        <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+        <style>
+            body { padding: 20px; }
+            .card { margin-bottom: 20px; }
+            .chart-container { height: 300px; }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1 class="mb-4">Unified Context AI System Dashboard</h1>
+            
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5>Daily Brief</h5>
+                            <div class="form-inline float-right">
+                                <label for="dateSelector" class="mr-2">Date:</label>
+                                <input type="date" id="dateSelector" class="form-control form-control-sm">
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="dailyBrief"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5>Messages by Platform</h5>
+                        </div>
+                        <div class="card-body chart-container">
+                            <canvas id="platformChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5>Messages by Content Type</h5>
+                        </div>
+                        <div class="card-body chart-container">
+                            <canvas id="contentTypeChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5>Cognitive Metrics</h5>
+                        </div>
+                        <div class="card-body chart-container">
+                            <canvas id="metricsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5>Feedback Summary</h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="feedbackSummary"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+            $(document).ready(function() {
+                // Set the date selector to today
+                const today = new Date().toISOString().split('T')[0];
+                $('#dateSelector').val(today);
+                
+                // Load the initial data
+                loadDailyBrief(today);
+                loadPlatformStats(today);
+                loadContentTypeStats(today);
+                loadMetrics(today);
+                loadFeedbackStats(today);
+                
+                // Handle date change
+                $('#dateSelector').change(function() {
+                    const selectedDate = $(this).val();
+                    loadDailyBrief(selectedDate);
+                    loadPlatformStats(selectedDate);
+                    loadContentTypeStats(selectedDate);
+                    loadMetrics(selectedDate);
+                    loadFeedbackStats(selectedDate);
+                });
+                
+                function loadDailyBrief(date) {
+                    $.getJSON(`/api/daily_brief?date=${date}`, function(data) {
+                        const briefHtml = renderDailyBrief(data);
+                        $('#dailyBrief').html(briefHtml);
+                    });
+                }
+                
+                function renderDailyBrief(data) {
+                    if (data.length === 0) {
+                        return '<p>No messages for this date.</p>';
+                    }
+                    
+                    let html = '<div class="table-responsive"><table class="table table-striped"><thead><tr>' +
+                              '<th>Time</th><th>Platform</th><th>Content</th><th>Summary</th><th>Intent</th><th>Response</th>' +
+                              '</tr></thead><tbody>';
+                    
+                    data.forEach(item => {
+                        const message = item.message || {};
+                        const summary = item.summary || {};
+                        const intent = item.intent || {};
+                        const response = item.response || {};
+                        
+                        html += `<tr>
+                            <td>${new Date(message.timestamp).toLocaleTimeString()}</td>
+                            <td>${message.platform}</td>
+                            <td>${message.message_text.substring(0, 30)}...</td>
+                            <td>${summary.summary}</td>
+                            <td>${intent.intent}</td>
+                            <td>${response.response_text.substring(0, 30)}...</td>
+                        </tr>`;
+                    });
+                    
+                    html += '</tbody></table></div>';
+                    return html;
+                }
+                
+                function loadPlatformStats(date) {
+                    $.getJSON(`/api/platform_stats?date=${date}`, function(data) {
+                        renderPlatformChart(data);
+                    });
+                }
+                
+                function renderPlatformChart(data) {
+                    const ctx = document.getElementById('platformChart').getContext('2d');
+                    
+                    if (window.platformChart) {
+                        window.platformChart.destroy();
+                    }
+                    
+                    window.platformChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: Object.keys(data),
+                            datasets: [{
+                                label: 'Message Count',
+                                data: Object.values(data),
+                                backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                                borderColor: 'rgba(54, 162, 235, 1)',
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            },
+                            maintainAspectRatio: false
+                        }
+                    });
+                }
+                
+                function loadContentTypeStats(date) {
+                    $.getJSON(`/api/content_type_stats?date=${date}`, function(data) {
+                        renderContentTypeChart(data);
+                    });
+                }
+                
+                function renderContentTypeChart(data) {
+                    const ctx = document.getElementById('contentTypeChart').getContext('2d');
+                    
+                    if (window.contentTypeChart) {
+                        window.contentTypeChart.destroy();
+                    }
+                    
+                    window.contentTypeChart = new Chart(ctx, {
+                        type: 'pie',
+                        data: {
+                            labels: Object.keys(data),
+                            datasets: [{
+                                data: Object.values(data),
+                                backgroundColor: [
+                                    'rgba(255, 99, 132, 0.5)',
+                                    'rgba(54, 162, 235, 0.5)',
+                                    'rgba(255, 206, 86, 0.5)',
+                                    'rgba(75, 192, 192, 0.5)'
+                                ],
+                                borderColor: [
+                                    'rgba(255, 99, 132, 1)',
+                                    'rgba(54, 162, 235, 1)',
+                                    'rgba(255, 206, 86, 1)',
+                                    'rgba(75, 192, 192, 1)'
+                                ],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            maintainAspectRatio: false
+                        }
+                    });
+                }
+                
+                function loadMetrics(date) {
+                    $.getJSON(`/api/metrics?date=${date}`, function(data) {
+                        renderMetricsChart(data);
+                    });
+                }
+                
+                function renderMetricsChart(data) {
+                    if (data.length === 0) {
+                        return;
+                    }
+                    
+                    const summaryScores = data.map(item => item.summary_score);
+                    const intentScores = data.map(item => item.intent_score);
+                    const responseScores = data.map(item => item.response_score);
+                    const overallScores = data.map(item => item.overall_score);
+                    
+                    const ctx = document.getElementById('metricsChart').getContext('2d');
+                    
+                    if (window.metricsChart) {
+                        window.metricsChart.destroy();
+                    }
+                    
+                    window.metricsChart = new Chart(ctx, {
+                        type: 'radar',
+                        data: {
+                            labels: ['Summary', 'Intent', 'Response', 'Overall'],
+                            datasets: [{
+                                label: 'Average Scores',
+                                data: [
+                                    average(summaryScores),
+                                    average(intentScores),
+                                    average(responseScores),
+                                    average(overallScores)
+                                ],
+                                backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                                borderColor: 'rgba(255, 99, 132, 1)',
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            scales: {
+                                r: {
+                                    beginAtZero: true,
+                                    max: 1
+                                }
+                            },
+                            maintainAspectRatio: false
+                        }
+                    });
+                }
+                
+                function average(arr) {
+                    return arr.reduce((a, b) => a + b, 0) / arr.length;
+                }
+                
+                function loadFeedbackStats(date) {
+                    $.getJSON(`/api/feedback_stats?date=${date}`, function(data) {
+                        const html = `
+                            <p><strong>Average Rating:</strong> ${data.average_rating.toFixed(2)} / 5</p>
+                            <p><strong>Total Feedback:</strong> ${data.count}</p>
+                        `;
+                        $('#feedbackSummary').html(html);
+                    });
+                }
+            });
+        </script>
+    </body>
+    </html>
+    
