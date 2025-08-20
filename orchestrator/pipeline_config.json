@@ -1,0 +1,68 @@
+{
+  "version": "1.0.0",
+  "pipeline": {
+    "enabled": true,
+    "timeout_seconds": 30,
+    "max_retries": 1,
+    "stages": [
+      {
+        "name": "summarizer",
+        "enabled": true,
+        "module": "summarizer_call",
+        "function": "process_message",
+        "timeout_seconds": 10,
+        "required": true,
+        "description": "Seeya's summarizer for message understanding"
+      },
+      {
+        "name": "cognitive_engine",
+        "enabled": true,
+        "module": "cognitive_call",
+        "function": "process_context",
+        "timeout_seconds": 15,
+        "required": true,
+        "description": "Sankalp's context/task engine"
+      },
+      {
+        "name": "action_responder",
+        "enabled": true,
+        "module": "action_call",
+        "function": "handle_action",
+        "timeout_seconds": 10,
+        "required": true,
+        "description": "Noopur's action handler (respond or schedule)"
+      },
+      {
+        "name": "insight_tracker",
+        "enabled": true,
+        "module": "insight_call",
+        "function": "track_behavior",
+        "timeout_seconds": 5,
+        "required": false,
+        "description": "Shantanu's tracker (log behavioral data)"
+      },
+      {
+        "name": "rl_feedback",
+        "enabled": true,
+        "module": "feedback_call",
+        "function": "score_interaction",
+        "timeout_seconds": 5,
+        "required": false,
+        "description": "Chandresh's RL score (feedback loop)"
+      }
+    ]
+  },
+  "logging": {
+    "enabled": true,
+    "log_directory": "logs",
+    "log_level": "INFO",
+    "log_format": "json",
+    "log_files": {
+      "summaries": "log_summaries.json",
+      "tasks": "log_tasks.json",
+      "actions": "log_actions.json",
+      "feedback": "log_feedback.json",
+      "master": "log_master.json"
+    }
+  }
+}

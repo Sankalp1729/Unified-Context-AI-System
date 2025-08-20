@@ -28,8 +28,14 @@ def route_message(raw_message: dict) -> dict:
         dict: The final processed message with all agent outputs
     """
     # Step 1 – Ingestion (Parth)
-    # Normalize the message format from different platforms
-    normalized = ingestion.process(raw_message)
+    # If the message is already normalized (has content_type and platform), use it directly
+    # Otherwise, normalize it through the ingestion agent
+    if 'content_type' in raw_message and 'platform' in raw_message:
+        normalized = raw_message
+        print("Message already normalized, skipping ingestion step")
+    else:
+        normalized = ingestion.process(raw_message)
+        print("Message normalized through ingestion agent")
     
     # Use the message_id from the normalized message or generate a new one
     message_id = normalized.get('message_id', str(uuid.uuid4()))
@@ -92,21 +98,44 @@ def route_message(raw_message: dict) -> dict:
     
     # Step 5 – Visual Memory (Atharva)
     # Process any images or videos in the message
-    if normalized.get('content_type') in ['image', 'video'] and normalized.get('media_urls'):
-        for media_url in normalized.get('media_urls', []):
+    visual_tags_list = []
+    print(f"\nProcessing visual content for message {message_id}")
+    print(f"Content type: {normalized.get('content_type')}")
+    print(f"Media URLs: {normalized.get('media_urls')}")
+    
+    if normalized.get('content_type') in ['image', 'video']:
+        # Handle both single media_url string and list of media_urls
+        media_urls = normalized.get('media_urls', [])
+        if isinstance(media_urls, str):
+            media_urls = [media_urls]
+            print(f"Converted single media URL to list: {media_urls}")
+        
+        print(f"Processing {len(media_urls)} media URLs")
+        for media_url in media_urls:
+            print(f"Processing media URL: {media_url}")
             visual_result = visual_memory.process({
                 'message_id': message_id,
                 'media_url': media_url
             })
-            tag_id = str(uuid.uuid4())
-            
-            # Store the visual tags in the database
-            db_connector.insert_visual_tags(
-                tag_id=tag_id,
-                message_id=message_id,
-                media_url=media_url,
-                tags=visual_result.get('tags', [])
-            )
+            if visual_result and 'tags' in visual_result:
+                tag_id = str(uuid.uuid4())
+                
+                # Store the visual tags in the database
+                db_connector.insert_visual_tags(
+                    tag_id=tag_id,
+                    message_id=message_id,
+                    media_url=media_url,
+                    tags=visual_result.get('tags', [])
+                )
+                
+                # Add to our local list for final output
+                visual_tags_list.append({
+                    "tag_id": tag_id,
+                    "message_id": message_id,
+                    "media_url": media_url,
+                    "tags": visual_result.get('tags', []),
+                    "timestamp": datetime.now().isoformat()
+                })
     
     # Step 6 – Cognitive Metrics (Sankalp)
     # Calculate cognitive metrics for the message, summary, intent, and response
@@ -174,7 +203,7 @@ def route_message(raw_message: dict) -> dict:
         'summary': summary_data,
         'intent': intent_data,
         'response': response_data,
-        'visual_tags': db_connector.fetch_visual_tags(message_id),
+        'visual_tags': visual_tags_list if visual_tags_list else db_connector.fetch_visual_tags(message_id),
         'metrics': metrics_data,
         'rl_decision': rl_result
     }
